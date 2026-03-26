@@ -1,0 +1,8 @@
+package per.liuyu.reggie.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import per.liuyu.reggie.entity.User;
+
+public interface UserService extends IService<User> {
+    void sendMsg(String to, String subject, String content);
+}

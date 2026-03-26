@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <!-- 上述3个meta标签*必须*放在最前面，任何其他内容都*必须*跟随其后！ -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0,user-scalable=no,minimal-ui">
+    <title>菩提阁</title>
+    <link rel="icon" href="./../images/favico.ico">
+    <!--不同屏幕尺寸根字体设置-->
+    <script src="./../js/base.js"></script>
+    <!--element-ui的样式-->
+    <link rel="stylesheet" href="../../backend/plugins/element-ui/index.css" />
+    <!--引入vant样式-->
+    <link rel="stylesheet" href="../styles/vant.min.css"/>
+    <!-- 引入样式  -->
+    <link rel="stylesheet" href="../styles/index.css" />
+    <!--本页面内容的样式-->
+    <link rel="stylesheet" href="./../styles/login.css" />
+</head>
+<body>
+<div id="login" v-loading="loading">
+    <div class="divHead">登录</div>
+    <div class="divContainer">
+        <!-- 修改1：手机号输入框改为邮箱输入框 -->
+        <el-input placeholder=" 请输入邮箱地址" v-model="form.phone"  maxlength='50'/></el-input>
+        <div class="divSplit"></div>
+        <el-input placeholder=" 请输入验证码" v-model="form.code"  maxlength='20'/></el-input>
+        <!-- 修改：添加禁用状态和倒计时显示 -->
+        <span
+                @click='getCode'
+                :style="{color: isCountdown ? '#999' : '#409EFF', cursor: isCountdown ? 'not-allowed' : 'pointer'}"
+                v-show="!isCountdown"
+        >
+                    获取验证码
+                </span>
+        <span v-show="isCountdown" style="color: #999;">
+                    {{countdown}}秒后重新获取
+                </span>
+    </div>
+    <!-- 修改2：提示信息改为邮箱相关 -->
+    <div class="divMsg" v-if="msgFlag">邮箱格式不正确，请重新输入</div>
+    <el-button type="primary" :class="{btnSubmit:1===1,btnNoPhone:!form.phone,btnPhone:form.phone}" @click="btnLogin">登录</el-button>
+</div>
+<!-- 开发环境版本，包含了有帮助的命令行警告 -->
+<script src="../../backend/plugins/vue/vue.js"></script>
+<!-- 引入组件库 -->
+<script src="../../backend/plugins/element-ui/index.js"></script>
+<!-- 引入vant样式 -->
+<script src="./../js/vant.min.js"></script>
+<!-- 引入axios -->
+<script src="../../backend/plugins/axios/axios.min.js"></script>
+<script src="./../js/request.js"></script>
+<script src="./../api/login.js"></script>
+</body>
+<script>
+    new Vue({
+        el:"#login",
+        data(){
+            return {
+                // 修改3：form中的phone改为phone
+                form:{
+                    phone:'',
+                    code:''
+                },
+                msgFlag:false,
+                loading:false,
+                // 新增：倒计时相关状态
+                isCountdown: false,  // 是否正在倒计时
+                countdown: 60,       // 倒计时秒数
+                timer: null          // 定时器对象
+            }
+        },
+        computed:{},
+        created(){},
+        mounted(){},
+        // 新增：组件销毁时清除定时器
+        beforeDestroy() {
+            if (this.timer) {
+                clearInterval(this.timer);
+            }
+        },
+        methods:{
+            async getCode(){
+                if (this.isCountdown) return;
+
+                this.form.code = ''
+                const regex = /^[a-zA-Z0-9_-]+@[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)+$/;
+
+                if (regex.test(this.form.phone)) {
+                    this.msgFlag = false
+                    this.loading = true
+                    try {
+                        await sendMsgApi({phone: this.form.phone})
+                    } finally {
+                        this.loading = false
+                    }
+                    this.startCountdown();
+                } else {
+                    this.msgFlag = true
+                }
+            },
+            // 新增：倒计时方法
+            startCountdown() {
+                this.isCountdown = true;
+                this.countdown = 60;
+
+                // 设置定时器
+                this.timer = setInterval(() => {
+                    this.countdown--;
+
+                    // 倒计时结束
+                    if (this.countdown <= 0) {
+                        clearInterval(this.timer);
+                        this.isCountdown = false;
+                        this.countdown = 60;
+                    }
+                }, 1000);
+            },
+            async btnLogin(){
+                // 修改5：验证条件改为phone
+                if(this.form.phone && this.form.code){
+                    this.loading = true
+                    // 修改6：接口参数改为phone
+                    const res = await loginApi({phone:this.form.phone, code:this.form.code})
+                    this.loading = false
+                    if(res.code === 1){
+                        // 修改7：存储到sessionStorage的key改为userEmail
+                        sessionStorage.setItem("userEmail",this.form.phone)
+                        window.requestAnimationFrame(()=>{
+                            window.location.href= '/front/index.html'
+                        })
+                    }else{
+                        this.$notify({ type:'warning', message:res.msg});
+                    }
+                }else{
+                    // 修改8：提示信息改为邮箱相关
+                    this.$notify({ type:'warning', message:'请输入邮箱地址和验证码'});
+                }
+            }
+        }
+    })
+</script>
+</html>
